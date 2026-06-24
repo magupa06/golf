@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manuel Gutierrez · Golf Stats</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0d1a0d;color:#e2f0e2;min-height:100vh}
+header{background:#0a130a;border-bottom:2px solid #1a4d1a;padding:24px 32px 0;position:sticky;top:0;z-index:10}
+header h1{font-size:1.6rem;font-weight:700;letter-spacing:.5px;color:#7fff7f}
+header p{font-size:.85rem;color:#6aac6a;margin-top:2px}
+.tabs{display:flex;gap:4px;margin-top:16px}
+.tab{padding:8px 22px;border:none;background:transparent;color:#6aac6a;font-size:.9rem;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;transition:all .2s}
+.tab.active{color:#7fff7f;border-bottom-color:#4caf50}
+main{max-width:1100px;margin:0 auto;padding:32px 24px}
+.view{display:none}.view.active{display:block}
+
+/* Cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px}
+.card{background:#0f210f;border:1px solid #1e3d1e;border-radius:10px;padding:16px 18px}
+.card-label{font-size:.72rem;color:#6aac6a;text-transform:uppercase;letter-spacing:.8px}
+.card-value{font-size:1.6rem;font-weight:700;color:#7fff7f;margin-top:4px}
+.card-sub{font-size:.75rem;color:#5a8c5a;margin-top:2px}
+.card.improve .card-value{color:#64dd17}
+.card.worse .card-value{color:#ff6b6b}
+
+/* Metric toggle */
+.metric-toggle{display:flex;gap:0;margin-bottom:20px;border-radius:8px;overflow:hidden;width:fit-content;border:1px solid #2d5a2d}
+.metric-btn{padding:8px 20px;border:none;background:#0f210f;color:#6aac6a;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .2s}
+.metric-btn.active{background:#1a4d1a;color:#7fff7f}
+
+/* Section header */
+.section{margin-bottom:36px}
+.section-title{font-size:.8rem;text-transform:uppercase;letter-spacing:1px;color:#4caf50;margin-bottom:12px;font-weight:700}
+
+/* Charts */
+.chart-box{background:#0f210f;border:1px solid #1e3d1e;border-radius:12px;padding:20px}
+.chart-wrap{position:relative}
+.chart-note{font-size:.72rem;color:#5a8c5a;margin-top:8px;font-style:italic}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:700px){.two-col{grid-template-columns:1fr}}
+
+/* Table */
+table{width:100%;border-collapse:collapse;font-size:.83rem}
+th{text-align:left;padding:8px 10px;color:#4caf50;font-size:.75rem;text-transform:uppercase;letter-spacing:.7px;border-bottom:1px solid #1e3d1e}
+td{padding:8px 10px;border-bottom:1px solid #142214}
+tr:hover td{background:#111d11}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:.72rem;font-weight:700}
+.badge-top5{background:#1a4d1a;color:#64dd17}
+.badge-top15{background:#1a3d1a;color:#8bc34a}
+.badge-mid{background:#2d2d0a;color:#cddc39}
+.badge-low{background:#2d0a0a;color:#ff7043}
+td.notes{color:#5a8c5a;font-size:.77rem}
+
+/* Comparison extras */
+.stat-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #142214}
+.stat-name{width:130px;font-size:.82rem;color:#6aac6a}
+.bar-wrap{flex:1;background:#0a130a;border-radius:4px;height:10px;position:relative}
+.bar-fr{background:#2196f3;height:100%;border-radius:4px;transition:width .4s}
+.bar-so{background:#4caf50;height:100%;border-radius:4px;position:absolute;top:0;left:0;transition:width .4s}
+.stat-vals{display:flex;gap:16px;font-size:.82rem;min-width:120px;justify-content:flex-end}
+.fr-val{color:#64b5f6}.so-val{color:#81c784}
+.legend-row{display:flex;gap:20px;margin-bottom:12px}
+.legend-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Manuel Gutierrez</h1>
+  <p>Milligan University · NAIA · Golf</p>
+  <div class="tabs">
+    <button class="tab active" onclick="showView('freshman')">Freshman</button>
+    <button class="tab" onclick="showView('sophomore')">Sophomore</button>
+    <button class="tab" onclick="showView('comparison')">Comparación</button>
+  </div>
+</header>
+<main>
+
+<!-- FRESHMAN VIEW -->
+<div id="view-freshman" class="view active">
+  <div class="cards" id="cards-fr"></div>
+  <div class="section">
+    <div class="section-title">Rendimiento por Torneo</div>
+    <div class="metric-toggle">
+      <button class="metric-btn active" onclick="setMetric('fr','par',this)">Score vs Par</button>
+      <button class="metric-btn" onclick="setMetric('fr','clippd',this)">Clippd Points</button>
+    </div>
+    <div class="chart-box">
+      <div class="chart-wrap" style="height:260px"><canvas id="perf-fr"></canvas></div>
+      <div class="chart-note" id="note-fr">Score sobre par por ronda (media) · menor es mejor</div>
+    </div>
+  </div>
+  <div class="two-col section">
+    <div>
+      <div class="section-title">Rondas en el tiempo</div>
+      <div class="chart-box"><div class="chart-wrap" style="height:200px"><canvas id="rounds-fr"></canvas></div></div>
+    </div>
+    <div>
+      <div class="section-title">Posición Final</div>
+      <div class="chart-box"><div class="chart-wrap" style="height:200px"><canvas id="finish-fr"></canvas></div></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-title">Torneos · Temporada Freshman</div>
+    <div class="chart-box" style="padding:0 0 4px">
+      <table id="table-fr"></table>
+    </div>
+  </div>
+</div>
+
+<!-- SOPHOMORE VIEW -->
+<div id="view-sophomore" class="view">
+  <div class="cards" id="cards-so"></div>
+  <div class="section">
+    <div class="section-title">Rendimiento por Torneo</div>
+    <div class="metric-toggle">
+      <button class="metric-btn active" onclick="setMetric('so','par',this)">Score vs Par</button>
+      <button class="metric-btn" onclick="setMetric('so','clippd',this)">Clippd Points</button>
+    </div>
+    <div class="chart-box">
+      <div class="chart-wrap" style="height:260px"><canvas id="perf-so"></canvas></div>
+      <div class="chart-note" id="note-so">Score sobre par por ronda (media) · menor es mejor</div>
+    </div>
+  </div>
+  <div class="two-col section">
+    <div>
+      <div class="section-title">Rondas en el tiempo</div>
+      <div class="chart-box"><div class="chart-wrap" style="height:200px"><canvas id="rounds-so"></canvas></div></div>
+    </div>
+    <div>
+      <div class="section-title">Posición Final</div>
+      <div class="chart-box"><div class="chart-wrap" style="height:200px"><canvas id="finish-so"></canvas></div></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-title">Torneos · Temporada Sophomore</div>
+    <div class="chart-box" style="padding:0 0 4px">
+      <table id="table-so"></table>
+    </div>
+  </div>
+</div>
+
+<!-- COMPARISON VIEW -->
+<div id="view-comparison" class="view">
+  <div class="cards" id="cards-cmp"></div>
+  <div class="two-col section">
+    <div>
+      <div class="section-title">Radar de Estadísticas</div>
+      <div class="chart-box"><div class="chart-wrap" style="height:280px"><canvas id="radar-cmp"></canvas></div></div>
+      <div style="margin-top:10px;display:flex;gap:16px;justify-content:center">
+        <span><span class="legend-dot" style="background:#64b5f6"></span><small>Freshman</small></span>
+        <span><span class="legend-dot" style="background:#81c784"></span><small>Sophomore</small></span>
+      </div>
+    </div>
+    <div>
+      <div class="section-title">Scoring Avg · Promedio por Ronda</div>
+      <div class="chart-box"><div class="chart-wrap" style="height:280px"><canvas id="avg-cmp"></canvas></div></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-title">Estadísticas Comparadas</div>
+    <div class="chart-box" id="stat-table-cmp"></div>
+  </div>
+</div>
+
+</main>
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const S = {
+  fr: {
+    stats: { ranking:683, scoringAvg:78.80, par3:3.48, par4:4.50, par5:5.00, putts:34.07, fairways:60 },
+    tournaments: [
+      { name:"Bluefield",      full:"Fincastle Intercollegiate",     date:"Sep 16-17, 2024", finish:17,  milligan:3, rounds:[77,74],    par:70, clippd:7.55  },
+      { name:"JCCC Fall",      full:"East Tennessee Collegiate",     date:"Sep 23-24, 2024", finish:3,   milligan:1, rounds:[70,69],    par:72, clippd:29.21 },
+      { name:"Match Play",     full:"Gibson Bay Match Play",         date:"Oct 14-15, 2024", finish:null,milligan:3, rounds:[76,75,75], par:72, clippd:null, matchPlay:true },
+      { name:"Barnsley Fall",  full:"AAC Fall Showcase",             date:"Oct 28-29, 2024", finish:49,  milligan:3, rounds:[78,89,84], par:72, clippd:7.50  },
+      { name:"Caledonia",      full:"Spring Bulldog Clash",          date:"Feb 24-25, 2025", finish:100, milligan:5, rounds:[79,77,87], par:70, clippd:3.36  },
+      { name:"JCCC Spring",    full:"NE TN Spring Shootout",         date:"Apr 1, 2025",     finish:20,  milligan:4, rounds:[78,78],    par:72, clippd:7.09  },
+      { name:"Barnsley Spring",full:"AAC Direct Qualifier 2025",     date:"Apr 28-29, 2025", finish:33,  milligan:3, rounds:[80,76,80], par:72, clippd:10.48 },
+    ]
+  },
+  so: {
+    stats: { ranking:406, scoringAvg:75.40, par3:3.40, par4:4.30, par5:5.00, putts:33.78, fairways:69 },
+    tournaments: [
+      { name:"Bluefield",      full:"Bluefield (sin datos clippd)",  date:"2025",            finish:15,  milligan:3, rounds:[76,74],    par:70, clippd:null, parAssumed:true },
+      { name:"JCCC Fall",      full:"East Tennessee Collegiate",     date:"Sep 22-23, 2025", finish:34,  milligan:3, rounds:[74,73],    par:72, clippd:13.36 },
+      { name:"N. Greenville",  full:"Upstate Fall Intercollegiate",  date:"Sep 29-30, 2025", finish:8,   milligan:2, rounds:[71,75],    par:70, clippd:23.19 },
+      { name:"Bryan",          full:"Bryan College Fall Invitational",date:"Oct 13-14, 2025",finish:17,  milligan:2, rounds:[79,73,71], par:71, clippd:25.28 },
+      { name:"Barnsley",       full:"AAC Fall Showcase",             date:"Oct 27-28, 2025", finish:36,  milligan:3, rounds:[83,76],    par:72, clippd:16.64 },
+      { name:"Vegas",          full:"RMC Intercollegiate Las Vegas", date:"Mar 3-4, 2026",   finish:33,  milligan:3, rounds:[79,76,77], par:72, clippd:16.53 },
+      { name:"JCCC Spring",    full:"NE TN Spring Shootout",         date:"Apr 7, 2026",     finish:44,  milligan:5, rounds:[82,80],    par:72, clippd:4.83  },
+      { name:"Nashville",      full:"Music City Classic",            date:"Apr 13-14, 2026", finish:62,  milligan:3, rounds:[75,71,76], par:72, clippd:21.67 },
+      { name:"Conference",     full:"AAC Direct Qualifier 2026",     date:"Apr 20-21, 2026", finish:13,  milligan:2, rounds:[75,74,81], par:72, clippd:33.23 },
+    ]
+  }
+};
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+function vsParPerRound(t) {
+  const total = t.rounds.reduce((a,b)=>a+b,0);
+  const parTotal = t.par * t.rounds.length;
+  return +((total - parTotal) / t.rounds.length).toFixed(2);
+}
+
+function finishBadge(f, t) {
+  if(f===null) return '<span class="badge badge-mid">Match Play</span>';
+  const cls = f<=5?'badge-top5':f<=20?'badge-top15':f<=50?'badge-mid':'badge-low';
+  return `<span class="badge ${cls}">${t&&t.startsWith('T')?'T':''}${f}</span>`;
+}
+
+function scoreColor(vpr) {
+  if(vpr<0) return '#64dd17';
+  if(vpr<=3) return '#8bc34a';
+  if(vpr<=6) return '#cddc39';
+  if(vpr<=9) return '#ffca28';
+  if(vpr<=12)return '#ff7043';
+  return '#f44336';
+}
+
+function clippdColor(pts) {
+  if(pts===null) return '#333';
+  if(pts>=25) return '#64dd17';
+  if(pts>=15) return '#8bc34a';
+  if(pts>=10) return '#cddc39';
+  if(pts>=5)  return '#ffca28';
+  return '#ff7043';
+}
+
+// ─── CARDS ───────────────────────────────────────────────────────────────────
+function buildCards(key, containerId) {
+  const s = S[key].stats;
+  const other = key==='fr'?S.so.stats:S.fr.stats;
+  const better = (a,b,invert)=>invert?(a<b):(a>b);
+
+  const items = [
+    { label:'Ranking NAIA', val:`#${s.ranking}`, sub:'nacional', dir:'lower' },
+    { label:'Scoring Avg', val:s.scoringAvg.toFixed(2), sub:'golpes/ronda', dir:'lower' },
+    { label:'Par 3 Avg', val:s.par3.toFixed(2), sub:'golpes', dir:'lower' },
+    { label:'Par 4 Avg', val:s.par4.toFixed(2), sub:'golpes', dir:'lower' },
+    { label:'Par 5 Avg', val:s.par5.toFixed(2), sub:'golpes', dir:'lower' },
+    { label:'Avg Putts', val:s.putts.toFixed(2), sub:'por ronda', dir:'lower' },
+    { label:'Fairways', val:`${s.fairways}%`, sub:'acertados', dir:'higher' },
+  ];
+
+  document.getElementById(containerId).innerHTML = items.map(it=>`
+    <div class="card">
+      <div class="card-label">${it.label}</div>
+      <div class="card-value">${it.val}</div>
+      <div class="card-sub">${it.sub}</div>
+    </div>`).join('');
+}
+
+// ─── CHARTS STATE ────────────────────────────────────────────────────────────
+const charts = {};
+const metricState = { fr:'par', so:'par' };
+
+function setMetric(key, metric, btn) {
+  metricState[key] = metric;
+  btn.closest('.metric-toggle').querySelectorAll('.metric-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  updatePerfChart(key);
+  const note = document.getElementById(`note-${key}`);
+  if(metric==='par') note.textContent='Score sobre par por ronda (media) · menor es mejor';
+  else note.textContent='Clippd Weighted Points · mayor es mejor · incorpora dificultad del campo';
+}
+
+function updatePerfChart(key) {
+  const c = charts[`perf-${key}`];
+  const ts = S[key].tournaments;
+  const metric = metricState[key];
+  if(!c) return;
+
+  if(metric==='par') {
+    c.data.datasets[0].data = ts.map(t=>vsParPerRound(t));
+    c.data.datasets[0].backgroundColor = ts.map(t=>scoreColor(vsParPerRound(t)));
+    c.data.datasets[0].label = 'Score vs Par / ronda';
+    c.options.scales.x.title.text = 'Shots sobre par (media/ronda) — menor es mejor';
+  } else {
+    c.data.datasets[0].data = ts.map(t=>t.clippd);
+    c.data.datasets[0].backgroundColor = ts.map(t=>clippdColor(t.clippd));
+    c.data.datasets[0].label = 'Clippd Points';
+    c.options.scales.x.title.text = 'Clippd Weighted Points — mayor es mejor';
+  }
+  c.update();
+}
+
+// ─── BUILD CHARTS FOR A SEASON ───────────────────────────────────────────────
+function buildSeasonCharts(key) {
+  const ts = S[key].tournaments;
+  const color = key==='fr'?'#64b5f6':'#81c784';
+  const colorBg = key==='fr'?'rgba(100,181,246,.2)':'rgba(129,199,132,.2)';
+
+  // Performance chart
+  const perfCanvas = document.getElementById(`perf-${key}`);
+  charts[`perf-${key}`] = new Chart(perfCanvas, {
+    type:'bar',
+    data:{
+      labels: ts.map(t=>t.name),
+      datasets:[{
+        label:'Score vs Par / ronda',
+        data: ts.map(t=>vsParPerRound(t)),
+        backgroundColor: ts.map(t=>scoreColor(vsParPerRound(t))),
+        borderRadius:4,
+        borderSkipped:false,
+      }]
+    },
+    options:{
+      indexAxis:'y',
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{
+        label:ctx=>{
+          const t=ts[ctx.dataIndex];
+          const m=metricState[key];
+          if(m==='par'){
+            const vpr=vsParPerRound(t);
+            const tot=t.rounds.reduce((a,b)=>a+b,0)-(t.par*t.rounds.length);
+            return [`${vpr>0?'+':''}${vpr.toFixed(2)} / ronda`,`Total: ${tot>0?'+':''}${tot}`,`Rondas: ${t.rounds.join('-')}`,(t.parAssumed?'*par asumido=70':''),(t.matchPlay?'(Match Play – formato diferente)':'')].filter(Boolean);
+          } else {
+            return t.clippd!==null?[`${t.clippd.toFixed(2)} pts`,(t.parAssumed?'*Sin datos clippd':''),(t.matchPlay?'*Match Play – sin datos':'')].filter(Boolean):['Sin datos clippd'];
+          }
+        }
+      }}},
+      scales:{
+        x:{grid:{color:'#1e3d1e'},ticks:{color:'#6aac6a'},title:{display:true,text:'Shots sobre par (media/ronda) — menor es mejor',color:'#4caf50',font:{size:11}}},
+        y:{grid:{color:'#1e3d1e'},ticks:{color:'#e2f0e2',font:{size:12}}}
+      }
+    }
+  });
+
+  // Rounds line chart
+  const allRounds = [];
+  const allLabels = [];
+  ts.forEach(t=>{
+    t.rounds.forEach((r,i)=>{
+      allRounds.push(r);
+      allLabels.push(`${t.name} R${i+1}`);
+    });
+  });
+  const roundsCanvas = document.getElementById(`rounds-${key}`);
+  charts[`rounds-${key}`] = new Chart(roundsCanvas,{
+    type:'line',
+    data:{
+      labels:allLabels,
+      datasets:[{
+        label:'Score',
+        data:allRounds,
+        borderColor:color,
+        backgroundColor:colorBg,
+        pointBackgroundColor:allRounds.map(r=>r<=72?'#64dd17':r<=76?'#8bc34a':r<=80?'#ffca28':'#f44336'),
+        pointRadius:5,
+        tension:.3,
+        fill:true,
+      },{
+        label:`Avg ${S[key].stats.scoringAvg.toFixed(2)}`,
+        data:Array(allRounds.length).fill(S[key].stats.scoringAvg),
+        borderColor:'#ff7043',borderDash:[6,3],borderWidth:1.5,pointRadius:0,fill:false,
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#6aac6a',font:{size:11}}},tooltip:{callbacks:{label:ctx=>ctx.datasetIndex===0?`Score: ${ctx.raw}`:null}}},
+      scales:{
+        x:{grid:{color:'#1e3d1e'},ticks:{color:'#5a8c5a',font:{size:9},maxRotation:45}},
+        y:{grid:{color:'#1e3d1e'},ticks:{color:'#6aac6a'},reverse:false,
+          min:Math.min(...allRounds)-2, max:Math.max(...allRounds)+2}
+      }
+    }
+  });
+
+  // Finish chart (exclude matchplay nulls)
+  const finishTs = ts.filter(t=>t.finish!==null);
+  const finishCanvas = document.getElementById(`finish-${key}`);
+  charts[`finish-${key}`] = new Chart(finishCanvas,{
+    type:'bar',
+    data:{
+      labels:finishTs.map(t=>t.name),
+      datasets:[{
+        label:'Posición',
+        data:finishTs.map(t=>t.finish),
+        backgroundColor:finishTs.map(t=>t.finish<=5?'#64dd17':t.finish<=20?'#8bc34a':t.finish<=50?'#ffca28':'#f44336'),
+        borderRadius:4,
+      }]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`Puesto ${ctx.raw}`}}},
+      scales:{
+        x:{grid:{color:'#1e3d1e'},ticks:{color:'#6aac6a'},title:{display:true,text:'Posición final (menor = mejor)',color:'#4caf50',font:{size:10}}},
+        y:{grid:{color:'#1e3d1e'},ticks:{color:'#e2f0e2',font:{size:11}}}
+      }
+    }
+  });
+}
+
+// ─── TOURNAMENT TABLE ─────────────────────────────────────────────────────────
+function buildTable(key) {
+  const ts = S[key].tournaments;
+  const rows = ts.map(t=>{
+    const total = t.rounds.reduce((a,b)=>a+b,0);
+    const parTotal = t.par * t.rounds.length;
+    const vpar = total - parTotal;
+    const vparStr = (t.parAssumed?'*':'')+(vpar>0?'+':'')+vpar;
+    const avg = (total/t.rounds.length).toFixed(2);
+    const finishStr = t.finish===null?'Match Play':(t.matchPlay?'Match Play':t.finish);
+    const finishFmt = t.finish===null?'<span class="badge badge-mid">Match Play</span>':finishBadge(t.finish,'');
+    const clippdFmt = t.clippd!==null?`<span style="color:${clippdColor(t.clippd)};font-weight:700">${t.clippd.toFixed(2)}</span>`:'<span style="color:#5a8c5a">—</span>';
+    const notes = (t.parAssumed?'*par asumido=70':'')+(t.matchPlay?'Match Play format':'');
+    return `<tr>
+      <td><strong>${t.name}</strong><br><span style="color:#5a8c5a;font-size:.75rem">${t.full}</span></td>
+      <td style="color:#6aac6a;font-size:.78rem">${t.date}</td>
+      <td>${finishFmt}</td>
+      <td style="color:#81c784">${t.milligan}°&nbsp;Milligan</td>
+      <td style="font-family:monospace">${t.rounds.join('&thinsp;·&thinsp;')}</td>
+      <td style="font-family:monospace;color:#b0b0b0">${avg}</td>
+      <td style="font-family:monospace;color:${vpar<=0?'#64dd17':vpar<=6?'#8bc34a':vpar<=12?'#ffca28':'#ff7043'}">${vparStr}</td>
+      <td>Par&nbsp;${t.par}${t.parAssumed?'<sup style="color:#ff7043">*</sup>':''}</td>
+      <td>${clippdFmt}</td>
+      <td class="notes">${notes}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById(`table-${key}`).innerHTML = `
+    <thead><tr>
+      <th>Torneo</th><th>Fecha</th><th>Pos.</th><th>Equipo</th>
+      <th>Rondas</th><th>Media</th><th>vs&nbsp;Par</th><th>Par</th>
+      <th>Clippd Pts</th><th>Notas</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>`;
+}
+
+// ─── COMPARISON VIEW ──────────────────────────────────────────────────────────
+function buildComparison() {
+  // Summary improvement cards
+  const fr = S.fr.stats, so = S.so.stats;
+  const improvRanking  = fr.ranking - so.ranking;
+  const improvAvg      = +(fr.scoringAvg - so.scoringAvg).toFixed(2);
+  const improvPar3     = +(fr.par3 - so.par3).toFixed(2);
+  const improvPar4     = +(fr.par4 - so.par4).toFixed(2);
+  const improvPutts    = +(fr.putts - so.putts).toFixed(2);
+  const improvFairways = so.fairways - fr.fairways;
+
+  const cmpCards = [
+    { label:'Ranking', fr:`#${fr.ranking}`, so:`#${so.ranking}`, delta:`↑ ${improvRanking} puestos`, good:true },
+    { label:'Scoring Avg', fr:fr.scoringAvg.toFixed(2), so:so.scoringAvg.toFixed(2), delta:`↓ ${improvAvg} golpes`, good:true },
+    { label:'Par 3', fr:fr.par3.toFixed(2), so:so.par3.toFixed(2), delta:`↓ ${improvPar3}`, good:improvPar3>0 },
+    { label:'Par 4', fr:fr.par4.toFixed(2), so:so.par4.toFixed(2), delta:`↓ ${improvPar4}`, good:improvPar4>0 },
+    { label:'Par 5', fr:fr.par5.toFixed(2), so:so.par5.toFixed(2), delta:`= ${improvRanking}`, good:false },
+    { label:'Putts', fr:fr.putts.toFixed(2), so:so.putts.toFixed(2), delta:`↓ ${improvPutts}`, good:improvPutts>0 },
+    { label:'Fairways', fr:`${fr.fairways}%`, so:`${so.fairways}%`, delta:`↑ ${improvFairways}%`, good:true },
+  ];
+  document.getElementById('cards-cmp').innerHTML = cmpCards.map(c=>`
+    <div class="card ${c.good?'improve':''}">
+      <div class="card-label">${c.label}</div>
+      <div style="display:flex;gap:10px;align-items:baseline;margin-top:6px">
+        <span style="color:#64b5f6;font-size:1rem">${c.fr}</span>
+        <span style="color:#5a8c5a;font-size:.8rem">→</span>
+        <span style="color:#81c784;font-size:1.3rem;font-weight:700">${c.so}</span>
+      </div>
+      <div style="color:${c.good?'#64dd17':'#ff7043'};font-size:.78rem;margin-top:4px">${c.delta}</div>
+    </div>`).join('');
+
+  // Radar chart
+  const radarCanvas = document.getElementById('radar-cmp');
+  // Normalize to 0-100 (higher = better in all axes)
+  const norm = (val,min,max,invert)=>invert ? ((max-val)/(max-min)*100) : ((val-min)/(max-min)*100);
+  const radarFr = [
+    norm(fr.scoringAvg,74,82,true),
+    norm(fr.par3,3.2,3.7,true),
+    norm(fr.par4,4.1,4.7,true),
+    norm(fr.par5,4.8,5.3,true),
+    norm(fr.putts,32,36,true),
+    norm(fr.fairways,50,80,false),
+  ];
+  const radarSo = [
+    norm(so.scoringAvg,74,82,true),
+    norm(so.par3,3.2,3.7,true),
+    norm(so.par4,4.1,4.7,true),
+    norm(so.par5,4.8,5.3,true),
+    norm(so.putts,32,36,true),
+    norm(so.fairways,50,80,false),
+  ];
+  charts['radar'] = new Chart(radarCanvas,{
+    type:'radar',
+    data:{
+      labels:['Scoring Avg','Par 3','Par 4','Par 5','Putts','Fairways %'],
+      datasets:[
+        { label:'Freshman', data:radarFr, borderColor:'#64b5f6', backgroundColor:'rgba(100,181,246,.15)', pointBackgroundColor:'#64b5f6', borderWidth:2 },
+        { label:'Sophomore', data:radarSo, borderColor:'#81c784', backgroundColor:'rgba(129,199,132,.15)', pointBackgroundColor:'#81c784', borderWidth:2 },
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{r:{
+        backgroundColor:'transparent',
+        grid:{color:'#1e3d1e'},
+        angleLines:{color:'#1e3d1e'},
+        pointLabels:{color:'#6aac6a',font:{size:11}},
+        ticks:{display:false},
+        min:0,max:100
+      }}
+    }
+  });
+
+  // Average scoring chart per tournament (both seasons on same axis)
+  const avgCanvas = document.getElementById('avg-cmp');
+  const frAvgs = S.fr.tournaments.map(t=>+(t.rounds.reduce((a,b)=>a+b,0)/t.rounds.length).toFixed(2));
+  const frRoundLabels = S.fr.tournaments.map((t,i)=>`FR-${i+1}: ${t.name}`);
+  const soAvgs = S.so.tournaments.map(t=>+(t.rounds.reduce((a,b)=>a+b,0)/t.rounds.length).toFixed(2));
+  charts['avg-cmp'] = new Chart(avgCanvas,{
+    type:'line',
+    data:{
+      labels: Array.from({length:Math.max(frAvgs.length,soAvgs.length)},(_,i)=>i+1),
+      datasets:[
+        { label:`Freshman (avg ${fr.scoringAvg})`, data:frAvgs, borderColor:'#64b5f6', backgroundColor:'rgba(100,181,246,.1)', pointRadius:5, tension:.3, fill:true },
+        { label:`Sophomore (avg ${so.scoringAvg})`, data:soAvgs, borderColor:'#81c784', backgroundColor:'rgba(129,199,132,.1)', pointRadius:5, tension:.3, fill:true },
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#6aac6a',font:{size:11}}}},
+      scales:{
+        x:{grid:{color:'#1e3d1e'},ticks:{color:'#6aac6a'},title:{display:true,text:'Torneo #',color:'#4caf50',font:{size:11}}},
+        y:{grid:{color:'#1e3d1e'},ticks:{color:'#6aac6a'},title:{display:true,text:'Score medio por ronda',color:'#4caf50',font:{size:11}},reverse:false,min:68,max:92}
+      }
+    }
+  });
+
+  // Stat comparison rows
+  const statItems = [
+    { name:'Scoring Avg', frV:fr.scoringAvg, soV:so.scoringAvg, invert:true, min:72, max:82 },
+    { name:'Par 3', frV:fr.par3, soV:so.par3, invert:true, min:3.0, max:3.8 },
+    { name:'Par 4', frV:fr.par4, soV:so.par4, invert:true, min:4.0, max:4.8 },
+    { name:'Par 5', frV:fr.par5, soV:so.par5, invert:true, min:4.7, max:5.3 },
+    { name:'Avg Putts', frV:fr.putts, soV:so.putts, invert:true, min:32, max:36 },
+    { name:'Fairways %', frV:fr.fairways, soV:so.fairways, invert:false, min:50, max:80 },
+    { name:'Ranking NAIA', frV:fr.ranking, soV:so.ranking, invert:true, min:300, max:800 },
+  ];
+  const rowsHtml = statItems.map(s=>{
+    const n=(v,mn,mx,inv)=>inv?((mx-v)/(mx-mn)*100):((v-mn)/(mx-mn)*100);
+    const frPct = Math.max(0,Math.min(100,n(s.frV,s.min,s.max,s.invert)));
+    const soPct = Math.max(0,Math.min(100,n(s.soV,s.min,s.max,s.invert)));
+    const unit = s.name==='Fairways %'?'%':s.name==='Ranking NAIA'?'':s.name.includes('Avg Putts')?'':s.name==='Scoring Avg'?'':s.name.includes('Par')?'':' ';
+    const frDisp = s.name==='Fairways %'?`${s.frV}%`:s.name==='Ranking NAIA'?`#${s.frV}`:s.frV.toFixed(2);
+    const soDisp = s.name==='Fairways %'?`${s.soV}%`:s.name==='Ranking NAIA'?`#${s.soV}`:s.soV.toFixed(2);
+    return `<div class="stat-row">
+      <div class="stat-name">${s.name}</div>
+      <div style="flex:1;position:relative;margin:0 12px">
+        <div style="background:#0a130a;border-radius:4px;height:8px;overflow:hidden">
+          <div style="background:#64b5f6;height:100%;width:${frPct}%;border-radius:4px;opacity:.7"></div>
+        </div>
+        <div style="background:#0a130a;border-radius:4px;height:8px;overflow:hidden;margin-top:4px">
+          <div style="background:#81c784;height:100%;width:${soPct}%;border-radius:4px"></div>
+        </div>
+      </div>
+      <div class="stat-vals">
+        <span class="fr-val">${frDisp}</span>
+        <span style="color:#3d6b3d">→</span>
+        <span class="so-val">${soDisp}</span>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('stat-table-cmp').innerHTML =
+    `<div class="legend-row" style="padding:12px 16px 0"><span><span class="legend-dot" style="background:#64b5f6"></span><small style="color:#6aac6a">Freshman</small></span><span><span class="legend-dot" style="background:#81c784"></span><small style="color:#6aac6a">Sophomore</small></span></div><div style="padding:0 16px">${rowsHtml}</div>`;
+}
+
+// ─── TAB SWITCHING ────────────────────────────────────────────────────────────
+let compBuilt = false;
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(`view-${name}`).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if(name==='comparison' && !compBuilt){ buildComparison(); compBuilt=true; }
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+buildCards('fr','cards-fr');
+buildCards('so','cards-so');
+buildTable('fr');
+buildTable('so');
+buildSeasonCharts('fr');
+buildSeasonCharts('so');
+</script>
+</body>
+</html>
